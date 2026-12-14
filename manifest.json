@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "SiteTab Sidebar",
+  "version": "0.1.0",
+  "description": "在 Edge 側邊欄跨視窗追蹤指定網站的分頁開啟狀況，標記或防止重複分頁，方便快速手動關閉分頁。",
+  "permissions": [
+    "storage",
+    "tabs",
+    "sidePanel"
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "開啟 SiteTab Sidebar",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "sidepanel/sidepanel.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SiteTab Sidebar</title>
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <span class="brand-title">SiteTab Sidebar</span>
+      <span class="brand-sub" id="summaryText">追蹤分頁 0</span>
+    </div>
+    <button type="button" class="btn btn-primary btn-sm" id="trackCurrentBtn" title="將目前瀏覽分頁的網域加入追蹤">
+      + 追蹤此網站
+    </button>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button type="button" class="tab-btn is-active" data-tab="overview" role="tab" aria-selected="true">
+      分頁總覽 <span class="tab-count" id="overviewTabCount">0</span>
+      <span class="tab-dup hidden" id="overviewDupBadge">0重複</span>
+    </button>
+    <button type="button" class="tab-btn" data-tab="sites" role="tab" aria-selected="false">
+      網站管理 / 備份 <span class="tab-count" id="sitesCount">0</span>
+    </button>
+  </nav>
+
+  <main class="main-content">
+    <!-- Overview Tab -->
+    <section id="tab-overview" class="tab-panel is-active">
+      <div class="search-row">
+        <input
+          type="search"
+          id="tabSearchInput"
+          class="input"
+          placeholder="跨視窗搜尋標題或網址..."
+        />
+        <button type="button" class="btn btn-secondary btn-sm filter-btn" id="filterDupBtn" title="只顯示重複分頁">
+          僅看重複
+        </button>
+      </div>
+
+      <div id="siteGroupsContainer" class="site-groups"></div>
+
+      <div id="overviewEmpty" class="empty-state hidden">
+        <div class="empty-title">尚未設定要追蹤的網站</div>
+        <p class="empty-desc">
+          點擊右上角 <strong>+ 追蹤此網站</strong>，或切到 <strong>網站管理</strong> 新增網域（如 <code>youtube.com</code>、<code>github.com</code>）。
+        </p>
+        <button type="button" class="btn btn-primary" id="emptyGoSitesBtn">前往新增追蹤網站</button>
+      </div>
+    </section>
+
+    <!-- Sites Management & Backup Tab -->
+    <section id="tab-sites" class="tab-panel">
+      <form id="addSiteForm" class="card">
+        <h2 class="card-title">新增追蹤網站</h2>
+        <div class="form-group">
+          <label class="form-label" for="siteDomainInput">網域或網址</label>
+          <input
+            type="text"
+            id="siteDomainInput"
+            class="input"
+            placeholder="例如 youtube.com、github.com 或直接貼上網址"
+            required
+          />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="siteNameInput">自訂顯示名稱（選填）</label>
+          <input
+            type="text"
+            id="siteNameInput"
+            class="input"
+            placeholder="例如 YouTube、GitHub"
+          />
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label" for="siteMatchModeSelect">重複判定規則</label>
+            <select id="siteMatchModeSelect" class="select">
+              <option value="smart" selected>智慧比對（預設）</option>
+              <option value="ignore-query">忽略 ? 查詢參數</option>
+              <option value="strict">嚴格完整 URL</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="siteDedupeActionSelect">防重複策略</label>
+            <select id="siteDedupeActionSelect" class="select">
+              <option value="mark" selected>僅標記提醒（預設）</option>
+              <option value="keep-newest">保留新分頁、關舊分頁（不跳轉）</option>
+              <option value="keep-oldest-silent">保留舊分頁、關新分頁（不跳轉）</option>
+              <option value="keep-oldest-switch">保留舊分頁並切換過去</option>
+            </select>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">+ 新增追蹤網站</button>
+      </form>
+
+      <div class="section-header">
+        <span class="section-title">已追蹤網站清單</span>
+        <span class="section-hint">每個網站可獨立設定比對與去重策略</span>
+      </div>
+      <div id="managedSitesList" class="managed-sites"></div>
+
+      <div class="card">
+        <h2 class="card-title">設定備份與還原（JSON）</h2>
+        <p class="card-desc">匯出追蹤網站清單與各站防重複規則，換電腦或重裝時可一鍵還原。</p>
+        <div class="btn-group-row">
+          <button type="button" class="btn btn-primary" id="exportJsonBtn">匯出 JSON</button>
+          <button type="button" class="btn btn-secondary" id="importMergeBtn">匯入（合併）</button>
+          <button type="button" class="btn btn-danger-outline" id="importReplaceBtn">匯入（覆蓋）</button>
+        </div>
+        <input type="file" id="importFileInput" accept="application/json,.json" class="hidden" />
+      </div>
+
+      <div class="footer-note">
+        SiteTab Sidebar v0.1.0 · 跨視窗即時同步 · 純本機運作
+      </div>
+    </section>
+  </main>
+
+  <div id="statusToast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="../shared/core.js"></script>
+  <script src="sidepanel.js"></script>
+</body>
+</html>
