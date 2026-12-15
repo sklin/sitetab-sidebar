@@ -51,12 +51,26 @@
     };
   }
 
-  function normalizeDomainInput(raw) {
-    if (!raw || typeof raw !== 'string') return '';
-    let input = raw.trim();
-    if (!input) return '';
+  function normalizePathPrefix(rawPath) {
+    if (!rawPath || typeof rawPath !== 'string') return '';
+    let p = rawPath.trim();
+    if (!p || p === '/') return '';
+    if (!p.startsWith('/')) {
+      p = `/${p}`;
+    }
+    p = p.replace(/\/+/g, '/');
+    while (p.length > 1 && p.endsWith('/')) {
+      p = p.slice(0, -1);
+    }
+    return p === '/' ? '' : p;
+  }
 
-    // Add scheme if missing so URL parser works for bare domains like "github.com" or "example.com:8080/path"
+  function parseRuleInput(raw) {
+    if (!raw || typeof raw !== 'string') return null;
+    let input = raw.trim();
+    if (!input) return null;
+
+    // Add scheme if missing so URL parser works for bare domains/paths like "github.com" or "example.com/app1/"
     if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(input)) {
       input = `https://${input}`;
     }
@@ -64,30 +78,44 @@
     try {
       const parsed = new URL(input);
       if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-        return '';
+        return null;
       }
       let host = parsed.hostname.toLowerCase();
-      if (!host) return '';
+      if (!host) return null;
       if (host.startsWith('www.')) {
         host = host.slice(4);
       }
-      return host;
+      const pathPrefix = normalizePathPrefix(parsed.pathname);
+      return { domain: host, pathPrefix };
     } catch (_) {
-      return '';
+      return null;
+    }
+  }
+
+  function normalizeDomainInput(raw) {
+    const parsed = parseRuleInput(raw);
+    return parsed ? parsed.domain : '';
+  }
+
+  function parseHttpUrl(url) {
+    if (!url || typeof url !== 'string') return null;
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        return null;
+      }
+      return {
+        host: parsed.hostname.toLowerCase(),
+        pathname: parsed.pathname || '/'
+      };
+    } catch (_) {
+      return null;
     }
   }
 
   function extractHostFromUrl(url) {
-    if (!url || typeof url !== 'string') return '';
-    try {
-      const parsed = new URL(url);
-      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-        return '';
-      }
-      return parsed.hostname.toLowerCase();
-    } catch (_) {
-      return '';
-    }
+    const parsed = parseHttpUrl(url);
+    return parsed ? parsed.host : '';
   }
 
   function hostMatchesDomain(host, domain) {
@@ -97,16 +125,39 @@
     return h === d || h.endsWith(`.${d}`);
   }
 
-  function findMatchingSite(url, sites) {
-    const host = extractHostFromUrl(url);
-    if (!host || !Array.isArray(sites)) return null;
+  function pathMatchesPrefix(pathname, pathPrefix) {
+    if (!pathPrefix) return true;
+    const normPath = normalizePathPrefix(pathname || '/').toLowerCase();
+    const normPref = normalizePathPrefix(pathPrefix).toLowerCase();
+    if (!normPref) return true;
+    return normPath === normPref || normPath.startsWith(`${normPref}/`);
+  }
 
-    // Prefer the most specific (longest domain) match when subdomains overlap
+  function isMoreSpecificSite(candidate, currentBest) {
+    if (!currentBest) return true;
+    const candDomainLen = (candidate.domain || '').length;
+    const bestDomainLen = (currentBest.domain || '').length;
+    if (candDomainLen !== bestDomainLen) {
+      return candDomainLen > bestDomainLen;
+    }
+    const candPathLen = (candidate.pathPrefix || '').length;
+    const bestPathLen = (currentBest.pathPrefix || '').length;
+    return candPathLen > bestPathLen;
+  }
+
+  function findMatchingSite(url, sites) {
+    const parsed = parseHttpUrl(url);
+    if (!parsed || !Array.isArray(sites)) return null;
+
+    // Prefer the most specific match (longest matching domain, then longest matching path prefix)
     let best = null;
     for (const site of sites) {
       if (!site || !site.domain) continue;
-      if (hostMatchesDomain(host, site.domain)) {
-        if (!best || site.domain.length > best.domain.length) {
+      if (
+        hostMatchesDomain(parsed.host, site.domain) &&
+        pathMatchesPrefix(parsed.pathname, site.pathPrefix || '')
+      ) {
+        if (isMoreSpecificSite(site, best)) {
           best = site;
         }
       }
@@ -163,12 +214,33 @@
     }
   }
 
-  function makeSiteId(domain) {
-    return `site_${domain}`;
+  function getSiteRuleKey(siteOrDomain, pathPrefix = '') {
+    if (siteOrDomain && typeof siteOrDomain === 'object') {
+      const d = (siteOrDomain.domain || '').toLowerCase();
+      const p = normalizePathPrefix(siteOrDomain.pathPrefix || '').toLowerCase();
+      return `${d}${p}`;
+    }
+    const d = String(siteOrDomain || '').toLowerCase();
+    const p = normalizePathPrefix(pathPrefix || '').toLowerCase();
+    return `${d}${p}`;
   }
 
-  function defaultSiteName(domain) {
+  function formatSiteRule(site) {
+    if (!site || !site.domain) return '';
+    return site.pathPrefix ? `${site.domain}${site.pathPrefix}/` : site.domain;
+  }
+
+  function makeSiteId(domain, pathPrefix = '') {
+    const p = normalizePathPrefix(pathPrefix);
+    return `site_${domain}${p}`;
+  }
+
+  function defaultSiteName(domain, pathPrefix = '') {
     if (!domain) return '';
+    const p = normalizePathPrefix(pathPrefix);
+    if (p) {
+      return `${domain}${p}`;
+    }
     const known = {
       'youtube.com': 'YouTube',
       'github.com': 'GitHub',
@@ -185,7 +257,21 @@
 
   function normalizeSite(raw) {
     if (!raw || typeof raw !== 'object') return null;
-    const domain = normalizeDomainInput(raw.domain || raw.url || '');
+
+    let domain = '';
+    let pathPrefix = '';
+
+    if (typeof raw.pathPrefix === 'string') {
+      domain = normalizeDomainInput(raw.domain || raw.url || '');
+      pathPrefix = normalizePathPrefix(raw.pathPrefix);
+    } else {
+      const parsed = parseRuleInput(raw.domain || raw.url || '');
+      if (parsed) {
+        domain = parsed.domain;
+        pathPrefix = parsed.pathPrefix;
+      }
+    }
+
     if (!domain) return null;
 
     const matchMode = VALID_MATCH_MODES.has(raw.matchMode) ? raw.matchMode : MATCH_MODES.SMART;
@@ -194,12 +280,13 @@
       : DEDUPE_ACTIONS.MARK;
 
     return {
-      id: typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : makeSiteId(domain),
+      id: typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : makeSiteId(domain, pathPrefix),
       domain,
+      pathPrefix,
       name:
         typeof raw.name === 'string' && raw.name.trim()
           ? raw.name.trim()
-          : defaultSiteName(domain),
+          : defaultSiteName(domain, pathPrefix),
       matchMode,
       dedupeAction,
       createdAt: typeof raw.createdAt === 'number' ? raw.createdAt : Date.now()
@@ -211,12 +298,14 @@
     if (!raw || typeof raw !== 'object') return base;
 
     const sites = [];
-    const seenDomains = new Set();
+    const seenKeys = new Set();
     if (Array.isArray(raw.sites)) {
       for (const item of raw.sites) {
         const site = normalizeSite(item);
-        if (!site || seenDomains.has(site.domain)) continue;
-        seenDomains.add(site.domain);
+        if (!site) continue;
+        const key = getSiteRuleKey(site);
+        if (seenKeys.has(key)) continue;
+        seenKeys.add(key);
         sites.push(site);
       }
     }
@@ -250,24 +339,39 @@
     return saveState(next);
   }
 
-  async function addSite({ domain, name, matchMode, dedupeAction }) {
-    const normalizedDomain = normalizeDomainInput(domain);
-    if (!normalizedDomain) {
-      throw new Error('請輸入有效的網域或網址（例如 youtube.com 或 https://github.com/）');
+  async function addSite({ domain, pathPrefix, name, matchMode, dedupeAction }) {
+    let normalizedDomain = '';
+    let normalizedPath = '';
+
+    if (typeof pathPrefix === 'string') {
+      normalizedDomain = normalizeDomainInput(domain);
+      normalizedPath = normalizePathPrefix(pathPrefix);
+    } else {
+      const parsed = parseRuleInput(domain);
+      if (parsed) {
+        normalizedDomain = parsed.domain;
+        normalizedPath = parsed.pathPrefix;
+      }
     }
 
+    if (!normalizedDomain) {
+      throw new Error('請輸入有效的網域或路徑（例如 github.com 或 example.com/app1/）');
+    }
+
+    const ruleKey = getSiteRuleKey(normalizedDomain, normalizedPath);
     let created = false;
     let targetSite = null;
     const state = await updateState((s) => {
-      const existing = s.sites.find((item) => item.domain === normalizedDomain);
+      const existing = s.sites.find((item) => getSiteRuleKey(item) === ruleKey);
       if (existing) {
         targetSite = existing;
         return s;
       }
       targetSite = normalizeSite({
-        id: makeSiteId(normalizedDomain),
+        id: makeSiteId(normalizedDomain, normalizedPath),
         domain: normalizedDomain,
-        name: name || defaultSiteName(normalizedDomain),
+        pathPrefix: normalizedPath,
+        name: name || defaultSiteName(normalizedDomain, normalizedPath),
         matchMode: matchMode || MATCH_MODES.SMART,
         dedupeAction: dedupeAction || DEDUPE_ACTIONS.MARK,
         createdAt: Date.now()
@@ -464,11 +568,12 @@
 
     return updateState((current) => {
       const merged = [...current.sites];
-      const existingByDomain = new Map(merged.map((s) => [s.domain, s]));
+      const existingByKey = new Map(merged.map((s) => [getSiteRuleKey(s), s]));
       for (const site of incoming.sites) {
-        if (!existingByDomain.has(site.domain)) {
+        const key = getSiteRuleKey(site);
+        if (!existingByKey.has(key)) {
           merged.push(site);
-          existingByDomain.set(site.domain, site);
+          existingByKey.set(key, site);
         }
       }
       return {
@@ -493,11 +598,16 @@
     MATCH_MODES,
     DEDUPE_ACTIONS,
     createDefaultState,
+    normalizePathPrefix,
+    parseRuleInput,
     normalizeDomainInput,
     extractHostFromUrl,
     hostMatchesDomain,
+    pathMatchesPrefix,
     findMatchingSite,
     normalizeUrlForDedupe,
+    getSiteRuleKey,
+    formatSiteRule,
     defaultSiteName,
     normalizeState,
     getState,

@@ -230,8 +230,9 @@
       }
 
       if (query) {
+        const ruleDisplay = SiteTabCore.formatSiteRule(site).toLowerCase();
         const siteNameMatches =
-          site.name.toLowerCase().includes(query) || site.domain.toLowerCase().includes(query);
+          site.name.toLowerCase().includes(query) || ruleDisplay.includes(query);
         if (!siteNameMatches) {
           displayTabs = displayTabs.filter((t) => {
             const title = (t.title || '').toLowerCase();
@@ -273,10 +274,11 @@
       nameEl.textContent = site.name;
       titleWrap.appendChild(nameEl);
 
-      if (site.name.toLowerCase() !== site.domain.toLowerCase()) {
+      const ruleLabel = SiteTabCore.formatSiteRule(site);
+      if (site.name.toLowerCase() !== ruleLabel.toLowerCase()) {
         const domEl = document.createElement('span');
         domEl.className = 'site-domain-sub';
-        domEl.textContent = site.domain;
+        domEl.textContent = ruleLabel;
         titleWrap.appendChild(domEl);
       }
 
@@ -517,9 +519,10 @@
       nameEl.textContent = site.name;
       titleWrap.appendChild(nameEl);
 
+      const ruleLabel = SiteTabCore.formatSiteRule(site);
       const domEl = document.createElement('span');
       domEl.className = 'site-domain-sub';
-      domEl.textContent = site.domain;
+      domEl.textContent = ruleLabel;
       titleWrap.appendChild(domEl);
 
       top.appendChild(titleWrap);
@@ -558,7 +561,7 @@
       renameBtn.className = 'btn btn-xs btn-secondary';
       renameBtn.textContent = '改名';
       renameBtn.addEventListener('click', async () => {
-        const nextName = prompt(`修改「${site.domain}」的顯示名稱：`, site.name);
+        const nextName = prompt(`修改「${ruleLabel}」的顯示名稱：`, site.name);
         if (nextName && nextName.trim()) {
           currentState = await SiteTabCore.updateSite(site.id, { name: nextName.trim() });
           render();
@@ -643,9 +646,10 @@
       currentState = await SiteTabCore.getState();
       await loadTabsAndWindows();
       render();
+      const ruleLabel = SiteTabCore.formatSiteRule(res.site);
       showToast(
         res.created
-          ? `已新增追蹤：${res.site.name} (${res.site.domain})`
+          ? `已新增追蹤：${res.site.name} (${ruleLabel})`
           : `「${res.site.name}」已在追蹤清單中`
       );
     });
@@ -676,10 +680,11 @@
         els.siteDedupeActionSelect.value = SiteTabCore.DEDUPE_ACTIONS.MARK;
         await loadTabsAndWindows();
         render();
+        const ruleLabel = SiteTabCore.formatSiteRule(site);
         showToast(
           created
-            ? `已新增追蹤：${site.name} (${site.domain})`
-            : `「${site.domain}」已在追蹤清單中`
+            ? `已新增追蹤：${site.name} (${ruleLabel})`
+            : `「${ruleLabel}」已在追蹤清單中`
         );
       } catch (err) {
         showToast(err.message || '新增失敗');

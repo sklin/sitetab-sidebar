@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "SiteTab Sidebar",
-  "version": "0.1.0",
-  "description": "在 Edge 側邊欄跨視窗追蹤指定網站的分頁開啟狀況，標記或防止重複分頁，方便快速手動關閉分頁。",
+  "version": "0.2.0",
+  "description": "在 Edge 側邊欄跨視窗追蹤指定網站或路徑前綴的分頁開啟狀況，標記或防止重複分頁，方便快速手動關閉分頁。",
   "permissions": [
     "storage",
     "tabs",

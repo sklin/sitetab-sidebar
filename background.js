@@ -247,7 +247,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           sendResponse({ ok: false, error: '目前分頁不是可追蹤的網頁（http/https）' });
           break;
         }
-        const { site, created } = await SiteTabCore.addSite({ domain });
+        const { site, created } = await SiteTabCore.addSite({ domain, pathPrefix: '' });
         scheduleBadgeRefresh();
         sendResponse({ ok: true, site, created });
         break;
